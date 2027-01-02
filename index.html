@@ -9,7 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Treino 27">
-<link rel="apple-touch-icon" href="icone.png">
+<meta name="theme-color" content="#111214">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icone.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20fill%3D%22%23111214%22/%3E%3Cg%20transform%3D%22translate%2828%2026%29%20scale%28.8%29%20skewX%28-14%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%2215%22%3E%3Cpath%20d%3D%22M4%208H36V36H11V65H44%22/%3E%3Cpath%20d%3D%22M52%208H86L66%2072%22/%3E%3C/g%3E%3Cpath%20d%3D%22M0%2094H76L72%20102H0Z%22%20fill%3D%22%23f0482a%22/%3E%3Cpath%20d%3D%22M0%20106H52L48%20114H0Z%22%20fill%3D%22%232f8fe0%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap">
 <script>try { const t = JSON.parse(localStorage.getItem('projeto-tema')); if (t === 'light' || t === 'dark') document.documentElement.dataset.look = t; } catch {}</script>
@@ -253,7 +255,7 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
     <div id="logged" hidden><b id="who"></b><p id="state" role="status"></p></div>
   </div>
   <h2>Durante o treino</h2>
-  <div class="group"><button id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Avisos sonoros<small>Apita quando o bloco vai trocar</small></span><i aria-hidden="true"></i></button></div>
+  <div class="group"><button id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Avisos sonoros<small>Apita nos 10 segundos finais e na troca de bloco</small></span><i aria-hidden="true"></i></button></div>
   <h2>Aparência</h2>
   <div class="plans" role="group" aria-label="Aparência"><button data-look="auto">Automático</button><button data-look="light">Claro</button><button data-look="dark">Escuro</button></div>
   <h2 id="bakh">Meu progresso</h2>
@@ -402,8 +404,8 @@ const beep = (hz, at = 0, len = .16) => {
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
 const cue = l => {
   if (!l.now) { [0, .2, .4].forEach((t, i) => beep(660 + i * 220, t, .3)); buzz([300, 100, 300, 100, 500]); }
-  else if (l.now.jog) { beep(1046, 0, .2); beep(1046, .25, .35); buzz([200, 100, 200]); }
-  else { beep(440, 0, .6); buzz(600); }
+  else if (l.now.jog) { beep(880, 0, .16); beep(1320, .19, .32); buzz([200, 100, 200]); }
+  else { beep(440, 0, .16); beep(660, .19, .32); buzz(600); }
 };
 const awake = async on => {
   try {
@@ -589,7 +591,11 @@ const tick = () => {
   const l = live();
   if (!l || S.run.paused) return stopTick();
   if (l.i !== lastBlock) { if (lastBlock !== null) cue(l); lastBlock = l.i; lastSec = null; }
-  if (l.now && !l.now.open) { const s = Math.ceil(l.left / 1000); if (s !== lastSec && s <= 3) beep(780, 0, .09); lastSec = s; }
+  if (l.now && !l.now.open) {
+    const s = Math.ceil(l.left / 1000);
+    if (s !== lastSec && s >= 1 && s <= 10) beep(s <= 5 ? 1100 : 660, 0, s <= 5 ? .16 : .10);
+    lastSec = s;
+  }
   paint();
   if (!l.now) stopTick();
 };
@@ -628,7 +634,7 @@ $('redo').onclick = () => { if (!S.run) { S.pick = editing; all(); } editing = n
 $('main').onclick = () => {
   wake(); const w = current(), l = live();
   if (!w) return setPlan(NEXT[P]);
-  if (!l) { S.run = { n: w.n, start: Date.now(), began: Date.now(), paused: null }; startTick(); cue(live()); }
+  if (!l) { S.run = { n: w.n, start: Date.now(), began: Date.now(), paused: null }; lastSec = null; startTick(); cue(live()); }
   else if (!l.now) { mark(w.n); S.run = null; S.pick = null; }
   else if (S.run.paused) { S.run.start += Date.now() - S.run.paused; S.run.paused = null; startTick(); }
   else { S.run.paused = Date.now(); stopTick(); }
@@ -681,7 +687,7 @@ $('time').onchange = e => { // tempo do teste, do Strava
 };
 $('time').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('auto').onclick = () => { const w = current(); delete S.moved[w.n]; S.due = null; all(); };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (!S.run) all(); if (timer) { audio?.resume(); awake(true); lastBlock = live()?.i ?? null; tick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (!S.run) all(); if (timer) { audio?.resume(); awake(true); tick(); } });
 
 const swimDay = d => { if (d in SW.swam) delete SW.swam[d]; else if (!goalOn(d)) SW.swam[d] = 1; all(); };
 $('swam').onclick = () => swimDay(today());
@@ -881,7 +887,7 @@ document.querySelectorAll('button[data-look]').forEach(b => b.onclick = () => {
 });
 lookPaint();
 // guarda uma cópia do app para abrir sem internet (sw.js fica ao lado do index.html)
-if (!inClaude && 'serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!inClaude && 'serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(err => console.warn('Treino 27: não foi possível ativar o modo offline.', err));
 // o Safari ignora o bloqueio de zoom da página; estes dois param a pinça
 for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 $('leave').onclick = () => { acc = token = null; clearTimeout(wait); keep('projeto-conta', null); keep('projeto-nuvem', null); cloudMsg = 'Você saiu. Seus treinos continuam neste aparelho.'; accPaint(); $('acch').scrollIntoView({ block: 'center' }); };
