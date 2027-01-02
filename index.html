@@ -39,12 +39,31 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
 </style>
 <style>
 #remaining{font-size:17px;font-weight:600;margin:8px 0;color:var(--sun);font-variant-numeric:tabular-nums}
-#tools{display:flex;justify-content:space-between;gap:6px;margin-top:10px;flex-wrap:wrap}
-#tools button,#cancelRepeat{font-size:16px;background:#0002;padding:0 14px}
+#skip{display:grid;place-items:center;flex:none;width:52px;height:52px;padding:0;border-radius:50%;background:#0003;color:white}
+#skip:active{background:#0006}
+
+@media(max-width:370px){#stage #runHead{gap:6px}#runHead #skip,#runHead #guard[aria-pressed=false]{width:46px;height:46px;min-height:46px}}
+#cancelRepeat{font-size:16px;background:#0002;padding:0 14px}
 #cancelRepeat{margin-top:10px}
-#tools #guard{margin-left:auto}
-body.guarded nav,body.guarded #stage .seg,body.guarded .keys,body.guarded #previous{visibility:hidden}
-#guard[aria-pressed=true]{background:white;color:#29160b;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#runHead{display:flex;gap:8px;align-items:center;margin-top:24px}
+#runHead #name{flex:1;margin:0;overflow-wrap:anywhere}
+#runHead #name:has(+ #skip:not([hidden])){font-size:clamp(19px,5.6vw,26px)}
+#runHead #skip,#runHead #guard[aria-pressed=false]{width:46px;height:46px;min-height:46px}
+#runHead #guard[aria-pressed=false] svg{width:44px;height:44px}
+#guard{display:flex;align-items:center;justify-content:center;flex:none;padding:0;height:52px;width:52px;border-radius:28px;background:#0003;color:white;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#guard *{pointer-events:none}
+#guard svg{width:50px;height:50px;flex:none}
+#guard .closed,#guard span,#guard .track,#guard .progress{display:none}
+#guard[aria-pressed=true]{width:auto;max-width:100%;padding:0 2px 0 18px;gap:8px;font-size:16px;font-weight:600}
+#guard[aria-pressed=true] :is(.closed,span,.track,.progress){display:block}
+#guard[aria-pressed=true] .opened{display:none}
+#guard .progress{stroke-dasharray:100;stroke-dashoffset:100;stroke:var(--sun);transform:rotate(-90deg);transform-origin:center}
+#guard.holding .progress{animation:unlockRing 2s linear forwards}
+#guard.holding{background:#0006}
+@keyframes unlockRing{to{stroke-dashoffset:0}}
+body.guarded nav,body.guarded .keys,body.guarded #skip{visibility:hidden}body.guarded #runHead #skip{display:none}
+body.guarded #stage .seg{display:none}body.guarded #runHead #name{flex:0 0 100%;order:2}
+body.guarded #runHead{flex-wrap:wrap;justify-content:flex-end;margin-top:0;gap:24px}
 #data .audioBox{display:grid;gap:12px;padding:16px}
 .audioBox select,.audioBox input{width:100%;accent-color:var(--act);font:inherit}
 .audioBox select{padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px}
@@ -93,15 +112,29 @@ body.guarded nav,body.guarded #stage .seg,body.guarded .keys,body.guarded #previ
 <section id="stage" class="sport"><div class="in">
   <h1 id="which" class="sr">Corrida 5 km</h1>
   <div class="seg" role="group" aria-label="Telas do esporte"><button data-view="stage" aria-current="page">Treino</button><button data-view="plan">Plano</button></div>
+  <div id="runHead">
   <p id="name" class="name" aria-live="polite"></p>
+  <button id="skip" hidden aria-label="Pular bloco" title="Pular bloco"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 5.5L15 12 5 18.5Z" fill="currentColor"/><path d="M19 5v14"/></svg></button>
+  <button id="guard" hidden aria-label="Bloquear toques" aria-pressed="false" title="Bloquear toques">
+    <span>Segure 2 s para desbloquear</span>
+    <svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle class="track" cx="25" cy="25" r="21" opacity=".25" stroke-width="3"/>
+      <circle class="progress" pathLength="100" cx="25" cy="25" r="21" stroke-width="3"/>
+      <rect x="16" y="22" width="18" height="13" rx="3"/>
+      <path class="opened" d="M19 22v-4a6 6 0 0 1 12 0"/>
+      <path class="closed" d="M19 22v-4a6 6 0 0 1 12 0v4"/>
+      <path d="M25 27v3"/>
+    </svg>
+  </button></div>
+
   <p id="date"></p>
   <div id="clock" class="clock plan" role="timer"></div>
   <p id="next" class="next"></p>
   <p id="remaining" hidden></p>
   <div id="res" hidden><label for="time">Tempo dos 5 km no Strava</label><input id="time" type="text" inputmode="text" placeholder="32:10" autocomplete="off"><p id="pace"></p></div>
   <div id="strip" class="strip" role="img" aria-label="Blocos do treino: barras altas para correr, baixas para caminhar"></div>
-  <div class="keys"><button id="main" class="main">Iniciar</button><button id="side" hidden>Pular</button></div>
-  <div id="tools" hidden><button id="previous">Bloco anterior</button><button id="guard" aria-pressed="false">Bloquear toques</button></div>
+  <div class="keys"><button id="main" class="main">Iniciar</button><button id="side" hidden>Encerrar</button></div>
+
   <button id="cancelRepeat" hidden>Voltar ao plano</button>
   <div id="when"><label for="day">Data deste treino</label><span class="dt"><input id="day" type="date" required><i aria-hidden="true">Escolher data</i></span><button id="auto" hidden>Voltar ao automático</button></div>
   <p id="note" role="status" hidden></p>
@@ -570,7 +603,7 @@ const paint = () => {
   $('strip').classList.toggle('on', !!l);
   $('strip').innerHTML = list.map((b, i) => `<i style="flex:${b.min}" class="${b.easy ? 'e ' : b.jog ? '' : 'w '}${l && i === l.i ? 'now' : l && i > l.i ? 'todo' : ''}"></i>`).join('');
   $('main').textContent = !w ? { 5: 'Melhorar meu pace', 6: 'Ir para os 10 km', 10: 'Manter o ritmo' }[P] : !l ? (w.test && S.done[w.n] ? 'Refazer o teste' : 'Iniciar') : !now ? 'Marcar como feito' : S.run.paused ? 'Retomar' : 'Pausar';
-  $('side').hidden = !l; $('side').textContent = !now ? 'Descartar' : S.run.paused ? 'Encerrar' : now.open ? 'Terminei' : 'Pular';
+  $('side').hidden = !l || !!(now && !l.prep && !now.open && !S.run.paused); $('side').textContent = !now ? 'Descartar' : S.run.paused ? 'Encerrar' : now.open ? 'Terminei' : 'Começar já';
   $('res').hidden = !(w?.test && S.done[w.n] && !l);
   $('strip').hidden = !!(w?.test || w?.km);
   if (!$('res').hidden) {
@@ -729,6 +762,7 @@ const startTick=()=>{
  midpoint=!!l&&l.spent>=duration(l)/2;
  timer=setInterval(tick,200);awake(true);scheduleAudio();
 };
+const canSkip=l=>!!(l?.now && !l.prep && !l.now.open && S.run.paused);
 const paintExtras=(l,w)=>{
  const prep=!!l?.prep, paused=!!S.run?.paused;
  if(!l?.now){guarded=false;clearHold();skipClick=false}
@@ -740,10 +774,10 @@ const paintExtras=(l,w)=>{
  }
  $('remaining').hidden=!l?.now||!!l.now.open||prep;
  if(!$('remaining').hidden)$('remaining').textContent='Restam '+mmss(Math.ceil((duration(l)-l.spent)/1000))+' no treino';
- $('tools').hidden=!l?.now;
- $('previous').hidden=!l?.now||l.i<1;
+ $('skip').hidden=!canSkip(l);
+ guard.hidden=!l?.now;
  $('guard').setAttribute('aria-pressed',String(guarded));
- $('guard').textContent=guarded?'Segure 2 s para desbloquear':'Bloquear toques';
+ guard.title=guarded?'Segure 2 s para desbloquear':'Bloquear toques';guard.setAttribute('aria-label',guard.title);
  document.body.classList.toggle('guarded',guarded);
  $('preview').disabled=!!l?.now&&!paused;
  $('preview').textContent=$('preview').disabled?'Pause o treino para testar':'Testar avisos';
@@ -752,23 +786,26 @@ const paintExtras=(l,w)=>{
  if(repeat){$('res').hidden=true;$('next').textContent='O registro original será mantido.';$('main').textContent='Iniciar repetição';$('when').hidden=true;$('date').textContent='Repetição · original em '+say(S.done[w.n]);$('date').hidden=false}
  if(l&&S.run.repeat&&!l.now)$('main').textContent='Salvar repetição';
  if(l?.now&&S.sound&&(!audio||audio.state==='suspended'))$('hint').textContent='Toque na tela para ativar os avisos sonoros.';
- else $('hint').textContent='Com a tela apagada ou o Strava em primeiro plano, os avisos podem falhar. Mantenha esta tela aberta e bloqueie os toques.';
+ else $('hint').textContent='Com a tela apagada ou o Strava em primeiro plano, os avisos podem falhar. Mantenha esta tela aberta e toque no cadeado para bloquear os toques.';
 };
 let hold=null,skipClick=false;
 const guard=$('guard');
-const clearHold=()=>{clearTimeout(hold);hold=null};
+const clearHold=()=>{clearTimeout(hold);hold=null;guard.classList.remove('holding')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHold()});
+guard.onblur=clearHold;
 const holdStart=e=>{
- if(!guarded||hold)return;
+ if(!guarded||hold||e.isPrimary===false||e.button>0)return;
+ guard.classList.add('holding');
  if(e.pointerId!==undefined)guard.setPointerCapture?.(e.pointerId);
- hold=setTimeout(()=>{guarded=false;skipClick=true;hold=null;buzz(80);paint()},2000);
+ hold=setTimeout(()=>{guarded=false;skipClick=true;clearHold();buzz(80);paint()},2000);
 };
 guard.onpointerdown=e=>{skipClick=false;holdStart(e)};
-guard.onpointerup=guard.onpointercancel=guard.onlostpointercapture=clearHold;
+guard.onpointerup=guard.onpointercancel=guard.onlostpointercapture=e=>{if(e.isPrimary!==false)clearHold()};
 guard.oncontextmenu=e=>e.preventDefault();
 guard.onkeydown=e=>{if(guarded&&[' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)holdStart(e)}};
 guard.onkeyup=()=>{clearHold();setTimeout(()=>skipClick=false,300)};
-guard.onclick=()=>{if(skipClick){skipClick=false;return}if(!guarded){guarded=true;paint();guard.focus()}};
-document.addEventListener('click',e=>{if(guarded&&e.target!==guard){e.preventDefault();e.stopImmediatePropagation()}},true);
+guard.onclick=()=>{if(skipClick){skipClick=false;return}if(!guarded){guarded=true;paint();guard.focus({preventScroll:true})}};
+document.addEventListener('click',e=>{if(guarded&&!guard.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('pointerdown',()=>{if(S.run&&!S.run.paused&&(!audio||audio.state!=='running')){wake();scheduleAudio()}},true);
 window.addEventListener('blur',clearHold);
 const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -843,20 +880,17 @@ const finishRun=(w,l)=>{
  ratingTarget={p:P,n,id:item.id};
  all();$('effort').showModal();
 };
-const seekBlock=i=>{
- const l=live(),run=S.run,paused=!!run.paused;
- if(!l||i<0||i>l.list.length)return;
- const t=run.paused??Date.now();
- run.start=t-l.list.slice(0,i).reduce((sum,b)=>sum+b.min*60000,0);
- if(l.prep)run.began=t;
- const next=live();lastBlock=next.i;lastSec=null;
- if(!paused){
-   wake();scheduleAudio();cue(next,true);
-   if(!next.now)stopTick(false);
- }
+$('skip').onclick=()=>{
+ const l=live();
+ if(!canSkip(l))return;
+ const run=S.run;
+ run.start-=l.left;
+ const next=live();
+ lastBlock=next.i;lastSec=null;
+ run.skipped=!!next.now;
+ if(!next.now){run.paused=null;stopTick();wake();cue(next,true)}
  all();
 };
-$('previous').onclick=()=>{const l=live();if(l?.i>0)seekBlock(l.i-1)};
 $('cancelRepeat').onclick=()=>{S.pick=null;S.repeatPick=null;all()};
 $('main').onclick=()=>{
  wake();const w=current(),l=live();
@@ -868,7 +902,7 @@ $('main').onclick=()=>{
  }else if(!l.now)return finishRun(w,l);
  else if(S.run.paused){
    const dt=Date.now()-S.run.paused;S.run.start+=dt;if(l.prep)S.run.began+=dt;
-   S.run.paused=null;startTick();
+   S.run.paused=null;startTick();if(S.run.skipped){S.run.skipped=false;cue(live(),true)}
  }else{S.run.paused=Date.now();stopTick()}
  all();
 };
@@ -880,7 +914,9 @@ $('side').onclick=()=>{
    S.run=null;stopTick();all();
  }else if(l.now.open){
    cue({now:null},true);finishRun(current(),l);
- }else seekBlock(l.i+1);
+  }else if(l.prep){
+   S.run.began=S.run.start=Date.now();startTick();cue(live(),true);all();
+ }
 };
 $('sound').onclick=()=>{
  const on=!S.sound;for(const p of ORDER)ST[p].sound=on;
