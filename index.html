@@ -54,7 +54,9 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
 #guard *{pointer-events:none}
 #guard svg{width:50px;height:50px;flex:none}
 #guard .closed,#guard span,#guard .track,#guard .progress{display:none}
-#guard[aria-pressed=true]{width:auto;max-width:100%;padding:0 2px 0 18px;gap:8px;font-size:16px;font-weight:600}
+#guard[aria-pressed=true]{width:100%;height:auto;min-height:58px;justify-content:flex-start;padding:4px 12px 4px 5px;gap:8px;font-size:16px;font-weight:600;border-radius:30px}
+#guard[aria-pressed=true] svg{order:-1}
+#guard[aria-pressed=true] span{text-align:left;line-height:1.2}
 #guard[aria-pressed=true] :is(.closed,span,.track,.progress){display:block}
 #guard[aria-pressed=true] .opened{display:none}
 #guard .progress{stroke-dasharray:100;stroke-dashoffset:100;stroke:var(--sun);transform:rotate(-90deg);transform-origin:center}
