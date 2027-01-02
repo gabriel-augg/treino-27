@@ -1,6 +1,6 @@
 // Treino 27: modo offline, isolado por pasta do GitHub Pages.
 const PREFIX = 'treino27-pwa-' + self.registration.scope + ':';
-const CACHE = PREFIX + 'v2';
+const CACHE = PREFIX + 'v3';
 const ROOT = new URL('./', self.location.href);
 const url = name => new URL(name, ROOT).href;
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap';

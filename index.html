@@ -37,7 +37,25 @@ nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stro
 nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-</head>
+<style>
+#remaining{font-size:17px;font-weight:600;margin:8px 0;color:var(--sun);font-variant-numeric:tabular-nums}
+#tools{display:flex;justify-content:space-between;gap:6px;margin-top:10px;flex-wrap:wrap}
+#tools button,#cancelRepeat{font-size:16px;background:#0002;padding:0 14px}
+#cancelRepeat{margin-top:10px}
+#tools #guard{margin-left:auto}
+body.guarded nav,body.guarded #stage .seg,body.guarded .keys,body.guarded #previous{visibility:hidden}
+#guard[aria-pressed=true]{background:white;color:#29160b;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#data .audioBox{display:grid;gap:12px;padding:16px}
+.audioBox select,.audioBox input{width:100%;accent-color:var(--act);font:inherit}
+.audioBox select{padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px}
+.audioBox button{background:var(--act);color:var(--bg)}
+.audioBox p,#history{font-size:16px;color:var(--soft)}
+#effort{background:var(--bg);color:var(--ink);border:0;border-radius:24px;padding:22px;width:min(390px,92vw)}
+#effort::backdrop{background:#0008}
+#effort button{display:block;width:100%;margin-top:6px;background:var(--line)}
+#effort #later{background:none;color:var(--act)}
+#history{white-space:pre-line;margin:12px 0}
+</style></head>
 <body>
 <style>
 .sport{color:#fff}#stage{background:var(--jog)}#swim{background:var(--pool)}
@@ -69,6 +87,8 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
 #note{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--sun);color:#2a120b;font-size:16px;font-weight:600}
 .strip[hidden]{display:none}.strip[hidden]+.keys{margin-top:26px}.hint{font-size:15px;margin-top:14px}
 </style>
+<dialog id="effort" aria-labelledby="question"><h2 id="question">Como foi o treino?</h2>
+<button data-score="1">Muito fácil</button><button data-score="2">Fácil</button><button data-score="3">Moderado</button><button data-score="4">Difícil</button><button data-score="5">Muito difícil</button><button id="later">Pular avaliação</button></dialog>
 <main>
 <section id="stage" class="sport"><div class="in">
   <h1 id="which" class="sr">Corrida 5 km</h1>
@@ -77,12 +97,15 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
   <p id="date"></p>
   <div id="clock" class="clock plan" role="timer"></div>
   <p id="next" class="next"></p>
+  <p id="remaining" hidden></p>
   <div id="res" hidden><label for="time">Tempo dos 5 km no Strava</label><input id="time" type="text" inputmode="text" placeholder="32:10" autocomplete="off"><p id="pace"></p></div>
   <div id="strip" class="strip" role="img" aria-label="Blocos do treino: barras altas para correr, baixas para caminhar"></div>
   <div class="keys"><button id="main" class="main">Iniciar</button><button id="side" hidden>Pular</button></div>
+  <div id="tools" hidden><button id="previous">Bloco anterior</button><button id="guard" aria-pressed="false">Bloquear toques</button></div>
+  <button id="cancelRepeat" hidden>Voltar ao plano</button>
   <div id="when"><label for="day">Data deste treino</label><span class="dt"><input id="day" type="date" required><i aria-hidden="true">Escolher data</i></span><button id="auto" hidden>Voltar ao automático</button></div>
   <p id="note" role="status" hidden></p>
-  <p id="hint" class="hint">Deixe a tela ligada durante o treino: com ela apagada, a contagem continua certa, mas o aviso sonoro não toca.</p>
+  <p id="hint" class="hint">Com a tela apagada ou o Strava em primeiro plano, os avisos podem falhar. Para ouvi-los com mais segurança, mantenha esta tela aberta e bloqueie os toques.</p>
   <ul id="goals" class="groups" aria-label="Meu progresso na corrida"></ul>
 </div></section>
 
@@ -109,8 +132,10 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
     <div><label for="eend">Término</label><span class="dt"><input id="eend" type="time" required><i aria-hidden="true">Pôr hora</i></span></div>
     <div><span>Duração</span><b id="took"></b></div>
   </div>
-  <button id="ok">Pronto</button>
-  <div class="two"><button id="redo">Fazer de novo</button><button id="undone">Desmarcar</button></div>
+  <div id="testEdit" hidden><label for="testValue">Tempo original dos 5 km no Strava</label>
+<input id="testValue" placeholder="32:10" autocomplete="off" style="display:block;width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0"><p id="testInfo" role="status"></p></div>
+<p id="history"></p><button id="ok">Pronto</button>
+  <div class="two"><button id="redo">Repetir treino</button><button id="undone">Desmarcar</button></div>
 </div></section>
 
 <style>
@@ -255,7 +280,16 @@ nav [aria-current]{color:var(--act)}nav [aria-current] svg{stroke-width:2.6}
     <div id="logged" hidden><b id="who"></b><p id="state" role="status"></p></div>
   </div>
   <h2>Durante o treino</h2>
-  <div class="group"><button id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Avisos sonoros<small>Apita nos 10 segundos finais e na troca de bloco</small></span><i aria-hidden="true"></i></button></div>
+  <div class="group"><button id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Avisos sonoros<small>Contagem regressiva e troca de bloco</small></span><i aria-hidden="true"></i></button></div>
+  <div class="group"><div class="audioBox">
+    <label for="mode">Tipo de aviso</label>
+    <select id="mode"><option value="beep">Bipes</option><option value="voice">Voz em português</option><option value="both">Bipes e voz</option></select>
+    <label for="volume">Volume dos avisos · <output id="level"></output></label>
+    <input type="range" id="volume" min="5" max="100" step="5">
+    <button id="preview">Testar avisos</button><p id="audioStatus" role="status"></p>
+    <label for="delay">Preparação antes da corrida</label>
+    <select id="delay"><option value="10">10 segundos</option><option value="0">Início imediato</option></select>
+  </div></div>
   <h2>Aparência</h2>
   <div class="plans" role="group" aria-label="Aparência"><button data-look="auto">Automático</button><button data-look="light">Claro</button><button data-look="dark">Escuro</button></div>
   <h2 id="bakh">Meu progresso</h2>
@@ -299,7 +333,7 @@ const PLANS = {
 
 // done: {número do treino: dia em que foi feito}; run: {n, start, paused}
 // Um estado para cada plano, cada um com a sua chave no navegador
-const fresh = () => ({ done: {}, run: null, pick: null, sound: true, days: [2, 4], moved: {}, due: null, note: null, log: {} });
+const fresh = () => ({ done: {}, run: null, pick: null, sound: true, days: [2, 4], moved: {}, due: null, note: null, log: {}, sessions: {} });
 const ST = { 5: fresh(), 6: { ...fresh(), times: {} }, 10: fresh(), 7: { ...fresh(), times: {} } };
 const ORDER = [5, 6, 10, 7], NAMES = { 5: '5 km', 6: 'Pace', 10: '10 km', 7: 'Manter' }, PREV = { 6: 5, 10: 6, 7: 10 }, NEXT = { 5: 6, 6: 10, 10: 7 };
 // Manter (7 é só a chave) não acaba: repete este ciclo de 4 semanas e sempre tem 8 treinos à frente
@@ -383,6 +417,8 @@ const current = () => PLAN[(S.run?.n ?? S.pick ?? PLAN.find(w => !S.done[w.n])?.
 const live = () => {
   if (!S.run) return null;
   const list = blocks(PLAN[S.run.n - 1]), spent = Math.max(0, (S.run.paused ?? Date.now()) - S.run.start);
+  const waitMs = S.run.start - (S.run.paused ?? Date.now());
+  if (waitMs > 0) return {list, i:-1, now:{jog:true,name:'Prepare-se'}, prep:true, spent:0, left:waitMs};
   let from = 0;
   for (let i = 0; i < list.length; i++) {
     const end = list[i].open ? Infinity : from + list[i].min * 60000;
@@ -392,20 +428,95 @@ const live = () => {
   return { list, i: list.length, now: null, spent };
 };
 
-// Sons curtos e, onde houver, vibração
-let audio, lock, lastBlock = null, lastSec = null;
-const wake = () => { try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} };
-const beep = (hz, at = 0, len = .16) => {
-  if (!S.sound || !audio) return;
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
-  o.frequency.value = hz; g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+// Os bipes usam o relógio do Web Audio, sem depender de cada atualização da tela.
+let audio, lock, lastBlock=null, lastSec=null, guarded=false, midpoint=false;
+const pref={mode:'beep',volume:80,delay:10,...read('treino27-audio')};
+const hasVoice=!!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+let voiceFailed=!hasVoice;
+const nodes=new Set();
+const wake=()=>{try{
+ audio??=new (window.AudioContext||window.webkitAudioContext)();
+ if(audio.state!=='running')audio.resume().catch(()=>{});
+}catch{}};
+const stopSounds=(cancelVoice=true)=>{
+ for(const o of nodes){try{o.stop()}catch{}}
+ nodes.clear();
+ if(cancelVoice&&hasVoice)speechSynthesis.cancel();
 };
-const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
-const cue = l => {
-  if (!l.now) { [0, .2, .4].forEach((t, i) => beep(660 + i * 220, t, .3)); buzz([300, 100, 300, 100, 500]); }
-  else if (l.now.jog) { beep(880, 0, .16); beep(1320, .19, .32); buzz([200, 100, 200]); }
-  else { beep(440, 0, .16); beep(660, .19, .32); buzz(600); }
+const beep=(hz,at=0,len=.16)=>{
+ if(!S.sound||!audio||at<-.035)return;
+ const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime+Math.max(0,at);
+ o.frequency.value=hz;
+ g.gain.setValueAtTime(.0001,t);
+ g.gain.linearRampToValueAtTime(.5*pref.volume/100,t+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,t+len);
+ o.connect(g).connect(audio.destination); nodes.add(o);
+ o.onended=()=>{nodes.delete(o);o.disconnect();g.disconnect()};
+ o.start(t);o.stop(t+len);
+};
+const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
+const tone=(b,at=0)=>{
+ if(!b){[660,880,1100].forEach((f,i)=>beep(f,at+i*.2,.3));return}
+ beep(b.jog?880:440,at,.16);beep(b.jog?1320:660,at+.19,.32);
+};
+const countdown=(s,at)=>beep(s<=5?1100:660,at,s<=5?.16:.10);
+const useBeeps=()=>pref.mode!=='voice'||voiceFailed;
+const scheduleAudio=(cancelVoice=true)=>{
+ stopSounds(cancelVoice);
+ if(!audio||!S.sound||!useBeeps()||!S.run||S.run.paused)return;
+ const l=live();if(!l?.now)return;
+ let at=(S.run.start-Date.now())/1000;
+ if(l.prep)for(let i=10;i>=1;i--)if(at-i>.025)countdown(i,at-i);
+ for(const b of l.list){
+   if(at>.025)tone(b,at);
+   if(b.open)return;
+   at+=b.min*60;
+   for(let i=10;i>=1;i--)if(at-i>.025)countdown(i,at-i);
+ }
+ if(at>.025)tone(null,at);
+};
+const speak=(text,interrupt=true)=>{
+ if(!S.sound||pref.mode==='beep'||voiceFailed)return;
+ if(interrupt)speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.volume=pref.volume/100;
+ const voices=speechSynthesis.getVoices();
+ const pt=voices.filter(v=>/^pt[-_]/i.test(v.lang));
+ u.voice=pt.find(v=>/br/i.test(v.lang)&&v.localService)||pt.find(v=>/br/i.test(v.lang))||pt[0]||null;
+ u.onerror=e=>{
+   if(['canceled','interrupted'].includes(e.error))return;
+   voiceFailed=true;$('audioStatus').textContent='Voz indisponível. Usando bipes.';
+   if(pref.mode==='voice'){scheduleAudio();beep(880)}
+ };
+ speechSynthesis.speak(u);
+};
+const describe=b=>{
+ if(!b)return 'Treino concluído. Parabéns!';
+ const action=!b.jog?'Caminhe':b.easy?'Corra leve':current()?.verb==='Corrida rápida'?'Corra rápido':current()?.verb==='Trote'?'Trote':'Corra';
+ return action+(b.open?'': ' por '+b.min+(b.min===1?' minuto':' minutos'));
+};
+const cue=(l,immediate=false)=>{
+ if(l.prep){if(immediate&&useBeeps())countdown(10,0);speak('Prepare-se. O treino começa em dez segundos.');return}
+ if(immediate&&useBeeps())tone(l.now);
+ buzz(!l.now?[300,100,300,100,500]:l.now.jog?[200,100,200]:600);
+ speak(describe(l.now));
+};
+const setting=()=>{
+ $('mode').value=pref.mode;$('delay').value=String(pref.delay);
+ $('volume').value=pref.volume;$('level').textContent=pref.volume+'%';
+ $('audioStatus').textContent=voiceFailed&&pref.mode!=='beep'?'Voz indisponível. Usando bipes.':'';
+};
+setting();
+$('mode').onchange=()=>{
+ pref.mode=$('mode').value;voiceFailed=!hasVoice;wake();setting();keep('treino27-audio',pref);scheduleAudio();
+};
+$('delay').onchange=()=>{pref.delay=Number($('delay').value);keep('treino27-audio',pref)};
+$('volume').oninput=()=>{pref.volume=Number($('volume').value);$('level').textContent=pref.volume+'%'};
+$('volume').onchange=()=>{wake();keep('treino27-audio',pref);scheduleAudio()};
+$('preview').onclick=()=>{
+ if(!S.sound){$('audioStatus').textContent='Ative os avisos sonoros para testar.';return}
+ wake();stopSounds();voiceFailed=!hasVoice;setting();
+ if(useBeeps()){countdown(10,0);countdown(5,.55);tone({jog:true},1.1)}
+ speak('Corra por um minuto.');
 };
 const awake = async on => {
   try {
@@ -472,6 +583,8 @@ const paint = () => {
   $('note').hidden = !!l || !(S.note || warn); if (warn) $('note').textContent = warn; else if (S.note) $('note').textContent = 'O treino ' + tag(PLAN[S.note.n - 1]) + ' era ' + say(S.note.was) + '. Passou para ' + say(D[S.note.n]) + ' e os seguintes foram ajustados.';
   $('hint').hidden = !!l && !now; $('goals').hidden = !!l;
   $('sound').setAttribute('aria-pressed', S.sound);
+  paintExtras(l,w);
+
 };
 const rows = () => {
   const w = current(), n = Object.keys(S.done).length;
@@ -488,7 +601,7 @@ const rows = () => {
   const run = PLAN.filter(x => !S.done[x.n]).slice(0, 8).map(x => ({ at: D[x.n] || '', html: `<li><div class="nx"><b>${D[x.n] ? say(D[x.n]) : 'Sem data'}</b><div>${tag(x)}<span>${title(x)}</span></div></div></li>` }));
   const swim = swimDates().map(d => ({ at: d, html: `<li class="sw"><div class="nx"><b>${say(d)}</b><div>Natação<span>Meta: ${num(swimAim())} m</span></div></div></li>` }));
   $('next5').innerHTML = [...run, ...swim].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 8).map(x => x.html).join('') || '<li>Todos os treinos feitos.</li>';
-  $('list').innerHTML = PLAN.map(x => { const d = S.done[x.n]; return `<li class="${d ? 'done ' : ''}${x === w ? 'sel' : ''}"><button class="tick" data-tick="${x.n}" aria-pressed="${!!d}" aria-label="${tag(x)}, feito"></button><button class="pick" data-pick="${x.n}"${x === w ? ' aria-current="true"' : ''}>${tag(x)}<span class="what">${title(x)}</span><span>${d ? 'feito ' + say(d) + times(x.n) + (S.times?.[x.n] ? ' · ' + paceOf(S.times[x.n]) : x.test ? ' · pôr o tempo' : '') : dateOf(x) ? say(dateOf(x)) : 'sem data'}</span></button></li>`; }).join('');
+  $('list').innerHTML = PLAN.map(x => { const d = S.done[x.n]; return `<li class="${d ? 'done ' : ''}${x === w ? 'sel' : ''}"><button class="tick" data-tick="${x.n}" aria-pressed="${!!d}" aria-label="${tag(x)}, feito"></button><button class="pick" data-pick="${x.n}"${x === w ? ' aria-current="true"' : ''}>${tag(x)}<span class="what">${title(x)}</span><span>${d ? 'feito ' + say(d) + times(x.n) + sessionLabel(x.n) + (S.times?.[x.n] ? ' · ' + paceOf(S.times[x.n]) : x.test ? ' · pôr o tempo' : '') : dateOf(x) ? say(dateOf(x)) : 'sem data'}</span></button></li>`; }).join('');
 };
 // Barra de progresso de um grupo: uma parte para cada item
 const gauge = (t, a) => { const k = a.filter(Boolean).length; return `<li><div>${t}<span>${k} de ${a.length}</span></div><p aria-hidden="true">${a.map((_, i) => `<i class="${i < k ? 'ok' : ''}"></i>`).join('')}</p></li>`; };
@@ -587,26 +700,83 @@ const all = () => { warn = ''; replan(); store(); paint(); rows(); swimPaint(); 
 const msg = t => { $('msg').textContent = t; };
 
 let timer;
-const tick = () => {
-  const l = live();
-  if (!l || S.run.paused) return stopTick();
-  if (l.i !== lastBlock) { if (lastBlock !== null) cue(l); lastBlock = l.i; lastSec = null; }
-  if (l.now && !l.now.open) {
-    const s = Math.ceil(l.left / 1000);
-    if (s !== lastSec && s >= 1 && s <= 10) beep(s <= 5 ? 1100 : 660, 0, s <= 5 ? .16 : .10);
-    lastSec = s;
-  }
-  paint();
-  if (!l.now) stopTick();
+const duration=l=>l.list.reduce((n,b)=>n+b.min*60000,0);
+const tick=()=>{
+ const l=live();
+ if(!l||S.run.paused)return stopTick();
+ const changed=l.i!==lastBlock;
+ if(changed){lastBlock=l.i;lastSec=null;cue(l)}
+ if(l.now&&!l.now.open){
+   const s=Math.ceil(l.left/1000),half=duration(l)/2;
+   if(l.prep&&s!==lastSec&&s<=5&&pref.mode==='voice')speak(String(s));
+   if(!l.prep&&s!==lastSec){
+     if(s===30&&!changed)speak('Faltam trinta segundos.');
+     if(s===10)speak(l.list[l.i+1]?(l.list[l.i+1].jog?'Prepare-se para correr.':'Prepare-se para caminhar.'):'Últimos dez segundos.');
+     if(s<=5&&pref.mode==='voice')speak(String(s));
+     if(!midpoint&&l.spent>=half){
+       midpoint=true;
+       if(l.spent-half<1200&&s>10)speak('Metade do treino concluída.',false);
+     }
+   }
+   lastSec=s;
+ }
+ if(!l.now){guarded=false;stopTick(false)}
+ paint();
 };
-const stopTick = () => { clearInterval(timer); timer = null; awake(false); };
-const startTick = () => { clearInterval(timer); lastBlock = live()?.i ?? null; timer = setInterval(tick, 200); awake(true); };
+const stopTick=(silence=true)=>{clearInterval(timer);timer=null;awake(false);if(silence)stopSounds()};
+const startTick=()=>{
+ clearInterval(timer);const l=live();lastBlock=l?.i??null;
+ midpoint=!!l&&l.spent>=duration(l)/2;
+ timer=setInterval(tick,200);awake(true);scheduleAudio();
+};
+const paintExtras=(l,w)=>{
+ const prep=!!l?.prep, paused=!!S.run?.paused;
+ if(!l?.now){guarded=false;clearHold();skipClick=false}
+ if(prep){
+   $('name').textContent=paused?'Preparação pausada':'Prepare-se';
+   $('clock').textContent=String(Math.ceil(l.left/1000));
+   $('next').textContent='A seguir · '+describe(l.list[0]);
+   if(!paused)$('side').textContent='Começar já';
+ }
+ $('remaining').hidden=!l?.now||!!l.now.open||prep;
+ if(!$('remaining').hidden)$('remaining').textContent='Restam '+mmss(Math.ceil((duration(l)-l.spent)/1000))+' no treino';
+ $('tools').hidden=!l?.now;
+ $('previous').hidden=!l?.now||l.i<1;
+ $('guard').setAttribute('aria-pressed',String(guarded));
+ $('guard').textContent=guarded?'Segure 2 s para desbloquear':'Bloquear toques';
+ document.body.classList.toggle('guarded',guarded);
+ $('preview').disabled=!!l?.now&&!paused;
+ $('preview').textContent=$('preview').disabled?'Pause o treino para testar':'Testar avisos';
+ const repeat=!l&&w&&S.repeatPick===w.n&&!!S.done[w.n];
+ $('cancelRepeat').hidden=!repeat;
+ if(repeat){$('res').hidden=true;$('next').textContent='O registro original será mantido.';$('main').textContent='Iniciar repetição';$('when').hidden=true;$('date').textContent='Repetição · original em '+say(S.done[w.n]);$('date').hidden=false}
+ if(l&&S.run.repeat&&!l.now)$('main').textContent='Salvar repetição';
+ if(l?.now&&S.sound&&(!audio||audio.state==='suspended'))$('hint').textContent='Toque na tela para ativar os avisos sonoros.';
+ else $('hint').textContent='Com a tela apagada ou o Strava em primeiro plano, os avisos podem falhar. Mantenha esta tela aberta e bloqueie os toques.';
+};
+let hold=null,skipClick=false;
+const guard=$('guard');
+const clearHold=()=>{clearTimeout(hold);hold=null};
+const holdStart=e=>{
+ if(!guarded||hold)return;
+ if(e.pointerId!==undefined)guard.setPointerCapture?.(e.pointerId);
+ hold=setTimeout(()=>{guarded=false;skipClick=true;hold=null;buzz(80);paint()},2000);
+};
+guard.onpointerdown=e=>{skipClick=false;holdStart(e)};
+guard.onpointerup=guard.onpointercancel=guard.onlostpointercapture=clearHold;
+guard.oncontextmenu=e=>e.preventDefault();
+guard.onkeydown=e=>{if(guarded&&[' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)holdStart(e)}};
+guard.onkeyup=()=>{clearHold();setTimeout(()=>skipClick=false,300)};
+guard.onclick=()=>{if(skipClick){skipClick=false;return}if(!guarded){guarded=true;paint();guard.focus()}};
+document.addEventListener('click',e=>{if(guarded&&e.target!==guard){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('pointerdown',()=>{if(S.run&&!S.run.paused&&(!audio||audio.state!=='running')){wake();scheduleAudio()}},true);
+window.addEventListener('blur',clearHold);
 const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
 const isHm = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 const mark = n => { // vindo do cronômetro, guarda o dia e a hora de início e término
   const run = S.run?.n === n && S.run.began ? S.run : null; S.done[n] = today();
   if (run) {
-    const w = PLAN[n - 1], end = w.goal ? Date.now() : Math.min(Date.now(), run.start + blocks(w).reduce((a, b) => a + b.min, 0) * 60000), d = new Date(run.began);
+    const w = PLAN[n - 1], end = w.goal ? Date.now() : Math.max(run.began, Math.min(Date.now(), run.start + blocks(w).reduce((a, b) => a + b.min, 0) * 60000)), d = new Date(run.began);
     S.done[n] = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); S.log[n] = { start: hm(run.began), end: hm(end) };
   }
   if (S.pick === n) S.pick = null;
@@ -618,6 +788,19 @@ const fillEdit = () => {
   const w = PLAN[editing - 1], t = S.log[editing] ?? {};
   $('etag').textContent = tag(w); $('ewhat').textContent = title(w); $('eday').max = today(); $('eday').value = S.done[editing]; $('estart').value = t.start ?? ''; $('eend').value = t.end ?? '';
   $('took').textContent = spanOf(editing) || '–';
+  $('testEdit').hidden=!w.test;
+  if(w.test && document.activeElement!==$('testValue')){
+    $('testValue').value=S.times[editing]?mmss(S.times[editing]):'';
+    $('testInfo').textContent=S.times[editing]?paceOf(S.times[editing]):'';
+  }
+  $('history').textContent = (S.sessions[editing] || []).map(a => say(a.day) + ' · ' + (a.repeat ? 'Repetição' : 'Treino') + (a.score ? ' · ' + ratings[a.score] : '') + (a.seconds ? ' · ' + mmss(a.seconds) : '')).join('\n');
+  $('redo').disabled=!!S.run;
+};
+$('testValue').onchange=()=>{
+  if(!editing||!PLAN[editing-1]?.test)return;
+  const secs=mmssOf($('testValue').value.trim());
+  if(!secs||secs<600||secs>7200){$('testInfo').textContent='Use minutos e segundos, como 32:10.';return}
+  S.times[editing]=secs;$('testInfo').textContent=paceOf(secs);all();
 };
 const closeEdit = () => { const n = editing; editing = null; go('plan'); $('list').querySelector(`[data-pick="${n}"]`)?.scrollIntoView({ block: 'center' }); };
 $('back').onclick = $('ok').onclick = closeEdit;
@@ -629,31 +812,86 @@ $('estart').onchange = $('eend').onchange = () => {
   $('took').textContent = spanOf(editing) || '–'; all();
 };
 $('undone').onclick = () => { delete S.done[editing]; delete S.log[editing]; S.due = null; all(); closeEdit(); };
-$('redo').onclick = () => { if (!S.run) { S.pick = editing; all(); } editing = null; go('stage'); };
+$('redo').onclick = () => { if (!S.run) { S.pick = editing; S.repeatPick=editing; all(); } editing = null; go('stage'); };
 
-$('main').onclick = () => {
-  wake(); const w = current(), l = live();
-  if (!w) return setPlan(NEXT[P]);
-  if (!l) { S.run = { n: w.n, start: Date.now(), began: Date.now(), paused: null }; lastSec = null; startTick(); cue(live()); }
-  else if (!l.now) { mark(w.n); S.run = null; S.pick = null; }
-  else if (S.run.paused) { S.run.start += Date.now() - S.run.paused; S.run.paused = null; startTick(); }
-  else { S.run.paused = Date.now(); stopTick(); }
-  all();
+const ratings=['','Muito fácil','Fácil','Moderado','Difícil','Muito difícil'];
+const validSessions=a=>a.filter(v=>v&&isDay(v.day)&&Number.isSafeInteger(v.id)).map(v=>({id:v.id,day:v.day,repeat:!!v.repeat,score:Number.isInteger(v.score)&&ratings[v.score]?v.score:0,seconds:Number.isSafeInteger(v.seconds)&&v.seconds>0?v.seconds:0}));
+const sessionLabel=n=>{
+ const a=S.sessions[n]||[],r=a.filter(v=>v.repeat).length,score=a.at(-1)?.score;
+ return (r?' · '+r+(r===1?' repetição':' repetições'):'')+(score?' · '+ratings[score]:'');
 };
-$('side').onclick = () => {
-  wake(); const l = live(); if (!l) return;
-  if (!l.now || S.run.paused) { S.run = null; stopTick(); }
-  else if (l.now.open) { const w = PLAN[S.run.n - 1], n = w.n; mark(n); if (w.test) S.times[n] = Math.round(l.spent / 1000); S.run = null; S.pick = w.test ? n : null; stopTick(); }
-  else { S.run.start -= l.left; tick(); }
-  all();
+let ratingTarget;
+$('effort').onclick=e=>{
+ const score=Number(e.target.dataset.score);
+ if(!score&&e.target!==$('later'))return;
+ if(score&&ratingTarget){
+   const {p,n,id}=ratingTarget,session=ST[p].sessions[n]?.find(v=>v.id===id);
+   if(session){session.score=score;all()}
+ }
+ $('effort').close();
 };
-$('sound').onclick = () => { { const on = !S.sound; for (const p of ORDER) ST[p].sound = on; } wake(); beep(880); all(); };
+const finishRun=(w,l)=>{
+ const n=w.n,run=S.run,repeat=!!run.repeat&&!!S.done[n];
+ stopTick(false);
+ if(!repeat){
+   mark(n);
+   if(w.test)S.times[n]=Math.round(l.spent/1000);
+ }
+ const item={id:Date.now(),day:repeat?today():S.done[n],repeat,score:0,seconds:w.test?Math.round(l.spent/1000):0};
+ (S.sessions[n]??=[]).push(item);
+ S.run=null;S.pick=w.test&&!repeat?n:null;S.repeatPick=null;
+ ratingTarget={p:P,n,id:item.id};
+ all();$('effort').showModal();
+};
+const seekBlock=i=>{
+ const l=live(),run=S.run,paused=!!run.paused;
+ if(!l||i<0||i>l.list.length)return;
+ const t=run.paused??Date.now();
+ run.start=t-l.list.slice(0,i).reduce((sum,b)=>sum+b.min*60000,0);
+ if(l.prep)run.began=t;
+ const next=live();lastBlock=next.i;lastSec=null;
+ if(!paused){
+   wake();scheduleAudio();cue(next,true);
+   if(!next.now)stopTick(false);
+ }
+ all();
+};
+$('previous').onclick=()=>{const l=live();if(l?.i>0)seekBlock(l.i-1)};
+$('cancelRepeat').onclick=()=>{S.pick=null;S.repeatPick=null;all()};
+$('main').onclick=()=>{
+ wake();const w=current(),l=live();
+ if(!w)return setPlan(NEXT[P]);
+ if(!l){
+   const start=Date.now()+pref.delay*1000;
+   S.run={n:w.n,start,began:start,paused:null,repeat:!!S.done[w.n]};
+   lastSec=null;startTick();cue(live(),true);
+ }else if(!l.now)return finishRun(w,l);
+ else if(S.run.paused){
+   const dt=Date.now()-S.run.paused;S.run.start+=dt;if(l.prep)S.run.began+=dt;
+   S.run.paused=null;startTick();
+ }else{S.run.paused=Date.now();stopTick()}
+ all();
+};
+$('side').onclick=()=>{
+ wake();const l=live();if(!l)return;
+ if(!l.now||S.run.paused){
+   if(!confirm('Descartar esta sessão? Os treinos já salvos serão mantidos.'))return;
+   if(S.run.repeat){S.pick=null;S.repeatPick=null}
+   S.run=null;stopTick();all();
+ }else if(l.now.open){
+   cue({now:null},true);finishRun(current(),l);
+ }else seekBlock(l.i+1);
+};
+$('sound').onclick=()=>{
+ const on=!S.sound;for(const p of ORDER)ST[p].sound=on;
+ wake();setting();scheduleAudio();if(on){if(useBeeps())beep(880);speak('Avisos ativados.')}all();
+};
 $('list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tick) { const n = +b.dataset.tick; if (S.done[n]) { delete S.done[n]; delete S.log[n]; } else { mark(n); delete S.moved[n]; } tip(S.done[n] ? tag(PLAN[n - 1]) + ' marcado como feito hoje. Foi em outro dia? Toque no nome dele para corrigir o dia e a hora.' : ''); all(); $('list').querySelector(`[data-tick="${n}"]`).focus({ preventScroll: true }); }
-  else if (S.done[b.dataset.pick] && !PLAN[b.dataset.pick - 1].test) openEdit(+b.dataset.pick);
+  else if (S.done[b.dataset.pick] && !S.run) openEdit(+b.dataset.pick);
   else if (S.run) go('stage');
-  else { S.pick = +b.dataset.pick; all(); go('stage'); }
+  else { S.repeatPick=null; S.pick = +b.dataset.pick; all(); go('stage'); }
 };
 const dtip = t => { $('dtip').textContent = t; };
 const tip = t => { $('tip').textContent = t; };
@@ -687,7 +925,7 @@ $('time').onchange = e => { // tempo do teste, do Strava
 };
 $('time').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('auto').onclick = () => { const w = current(); delete S.moved[w.n]; S.due = null; all(); };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (!S.run) all(); if (timer) { audio?.resume(); awake(true); tick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (!S.run) all(); if (timer) { wake(); awake(true); scheduleAudio(false); tick(); } });
 
 const swimDay = d => { if (d in SW.swam) delete SW.swam[d]; else if (!goalOn(d)) SW.swam[d] = 1; all(); };
 $('swam').onclick = () => swimDay(today());
@@ -727,7 +965,7 @@ const takeSwim = d => { // usado ao importar e ao abrir: só entra o que for vá
 };
 
 // Exportar e importar
-const part = p => { const { done, days, moved, log } = ST[p]; return { done, days, moved, log, ...(ST[p].times ? { times: ST[p].times } : {}) }; };
+const part = p => { const { done, days, moved, log } = ST[p]; return { done, days, moved, log, sessions: ST[p].sessions, ...(ST[p].times ? { times: ST[p].times } : {}) }; };
 const pack = () => JSON.stringify({ app: 'projeto5km', v: 3, ...part(5), p6: part(6), p10: part(10), p7: part(7), swim: SW });
 const take = (p, d) => { // devolve quantos treinos novos entraram
   const S = ST[p]; let n = 0;
@@ -739,6 +977,10 @@ const take = (p, d) => { // devolve quantos treinos novos entraram
   if (p === 5 && !(d.v >= 3) && S.moved[2] === '2027-01-05') delete S.moved[2];
   if (d.log && typeof d.log === 'object') for (const w of PLANS[p]) { const t = d.log[w.n]; if (t && S.done[w.n]) { const x = {}; for (const k of ['start', 'end']) if (isHm(t[k])) x[k] = t[k]; if (Object.keys(x).length) S.log[w.n] = x; } }
   if (S.times && d.times && typeof d.times === 'object') for (const w of PLANS[p]) { const t = d.times[w.n]; if (w.test && Number.isInteger(t) && t > 0 && t <= 7200) S.times[w.n] = t; }
+  for(const w of PLANS[p]) if(Array.isArray(d.sessions?.[w.n])){
+    const old=S.sessions[w.n]||[];
+    S.sessions[w.n]=[...new Map([...old,...validSessions(d.sessions[w.n])].map(a=>[a.id,a])).values()];
+  }
   S.note = S.due = null; return n;
 };
 const unpack = text => {
@@ -778,7 +1020,7 @@ const blank = v => v === '' || (Array.isArray(v) && !v.length);
 // Tudo o que é sincronizado, em uma lista plana: '5.done.3' -> '2026-12-31'
 const flat = () => {
   const o = { plano: P, 'n.days': SW.days };
-  for (const p of ORDER) { o[p + '.days'] = ST[p].days; for (const k of ['done', 'moved', 'log', 'times']) for (const n in ST[p][k] ?? {}) o[p + '.' + k + '.' + n] = ST[p][k][n]; }
+  for (const p of ORDER) { o[p + '.days'] = ST[p].days; for (const k of ['done', 'moved', 'log', 'times', 'sessions']) for (const n in ST[p][k] ?? {}) o[p + '.' + k + '.' + n] = ST[p][k][n]; }
   for (const k of ['marks', 'skills', 'swam']) for (const n in SW[k]) o['n.' + k + '.' + n] = SW[k][n];
   return JSON.parse(JSON.stringify(o));
 };
@@ -794,15 +1036,16 @@ const okDays = (d, min) => Array.isArray(d) && d.length >= min && new Set(d).siz
 const apply = o => {
   const top = Math.max(0, ...Object.keys(o).filter(k => k.startsWith('7.done.')).map(k => +k.slice(7)).filter(Number.isInteger)); grow(Math.min(5000, top));
   for (const p of ORDER) {
-    const s = ST[p], at = (k, n) => o[p + '.' + k + '.' + n]; s.done = {}; s.moved = {}; s.log = {}; if (s.times) s.times = {};
+    const s = ST[p], at = (k, n) => o[p + '.' + k + '.' + n]; s.done = {}; s.moved = {}; s.log = {}; s.sessions = {}; if (s.times) s.times = {};
     if (okDays(o[p + '.days'], 1)) s.days = o[p + '.days'];
     for (const { n, test } of PLANS[p]) {
+      if(Array.isArray(at('sessions',n))) s.sessions[n]=validSessions(at('sessions',n));
       if (isDay(at('done', n))) s.done[n] = at('done', n);
       if (isDay(at('moved', n))) s.moved[n] = at('moved', n);
       const l = at('log', n), x = {}; if (l && s.done[n]) { for (const k of ['start', 'end']) if (isHm(l[k])) x[k] = l[k]; if (Object.keys(x).length) s.log[n] = x; }
       if (test && s.times && Number.isInteger(at('times', n))) s.times[n] = at('times', n);
     }
-    s.due = s.note = null; if (s.done[s.pick] && !s.run) s.pick = null;
+    s.due = s.note = null; if (s.done[s.pick] && !s.run && !s.repeatPick) s.pick = null;
   }
   SW.marks = {}; SW.skills = {}; SW.swam = {}; for (const k in o) if (k.startsWith('n.swam.') && isDay(k.slice(7))) SW.swam[k.slice(7)] = 1;
   if (okDays(o['n.days'], 0)) SW.days = o['n.days'];
@@ -897,12 +1140,13 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const hot = window.claude?.hot;
 const start = d => {
   // versões antigas traziam o treino 2 preso em 05/01/2027; free marca que isso já foi tirado
-  for (const p of ORDER) { const s = read(KEY(p)) ?? d?.ST?.[p] ?? (p === 5 ? d?.S : null); if (s?.done) { Object.assign(ST[p], s); ST[p].log ??= {}; } if (ST[p].done[ST[p].pick]) ST[p].pick = null; }
+  for (const p of ORDER) { const s = read(KEY(p)) ?? d?.ST?.[p] ?? (p === 5 ? d?.S : null); if (s?.done) { Object.assign(ST[p], s); ST[p].log ??= {}; } if (ST[p].done[ST[p].pick] && !ST[p].repeatPick) ST[p].pick = null; }
   takeSwim(read('projeto-natacao') ?? d?.SW);
   if (!ST[5].free) { if (ST[5].moved?.[2] === '2027-01-05') delete ST[5].moved[2]; ST[5].free = true; }
   grow(); const saved = read('projeto-plano') ?? d?.P; P = ORDER.find(p => ST[p].run) ?? (ORDER.includes(saved) ? saved : 5); S = ST[P]; PLAN = PLANS[P];
   if (d?.code) $('code').value = d.code;
-  if (S.run && !S.run.paused) startTick();
+  if (S.run && !S.run.paused) { wake(); startTick(); }
+  
   replan(); store(); paint(); rows(); swimPaint();
   if (!inClaude) { const a = read('projeto-conta'); if (a?.uid && a.refresh) acc = a; } accPaint(); sync();
 };
